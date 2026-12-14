@@ -116,7 +116,6 @@ onMounted(() =>
 					link.addEventListener('click', (event) =>
 					{
 						event.preventDefault();
-						pswp.close();
 						void router.push(note.to);
 					});
 					el.append(`⚠ ${note.text} `, link);
@@ -130,8 +129,19 @@ onMounted(() =>
 
 onBeforeUnmount(() =>
 {
-	lightbox?.destroy();
+	const gallery = lightbox;
+
 	lightbox = null;
+	if (!gallery) return;
+
+	// PhotoSwipe игнорирует закрытие во время анимации открытия.
+	if (gallery.pswp?.opener.isOpening)
+	{
+		gallery.pswp.on('openingAnimationEnd', () => queueMicrotask(() => gallery.destroy()));
+		return;
+	}
+
+	gallery.destroy();
 });
 </script>
 
