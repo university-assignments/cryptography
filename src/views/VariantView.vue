@@ -3,15 +3,18 @@ import { computed } from 'vue';
 import { RouterLink } from 'vue-router';
 import PhotoGallery from '@/components/PhotoGallery.vue';
 import TexMath from '@/components/TexMath.vue';
-import { type Photo, photosOf } from '@/data/work-1/photos';
-import { findVariant, type VariantPreset } from '@/data/work-1/variants';
+import type { Photo } from '@/data/photos';
+import { presetFor } from '@/data/variants';
+import { photosOf } from '@/data/work-1/photos';
+import type { VariantPreset } from '@/data/work-1/variants';
 import { ISSUED_TASK_NUMBERS, issuedSheetOf, photosOf2 } from '@/data/work-2/photos';
 import {
 	type Variant2Preset,
-	findVariant2,
 	parseCoefs,
 	parseList,
 } from '@/data/work-2/variants';
+import { photosOf3 } from '@/data/work-3/photos';
+import type { Variant3Preset } from '@/data/work-3/variants';
 import {
 	type TaskDef,
 	CUSTOM_VARIANT,
@@ -24,22 +27,9 @@ import { recurrenceTex } from '@/lib/lrs-format';
 const props = defineProps<{ work: string; variant: string }>();
 const work = computed(() => findWork(Number(props.work)));
 const isCustom = computed(() => props.variant === CUSTOM_VARIANT);
-const isSecond = computed(() => work.value?.id === 2);
-
-const preset = computed(() =>
-{
-	if (isCustom.value || isSecond.value) return undefined;
-
-	return findVariant(Number(props.variant));
-});
-const preset2 = computed(() =>
-{
-	if (isCustom.value || !isSecond.value) return undefined;
-
-	return findVariant2(Number(props.variant));
-});
-const found = computed(() => isCustom.value || Boolean(preset.value ?? preset2.value));
-const issuedSheet = computed(() => preset2.value && issuedSheetOf(preset2.value.id));
+const preset = computed(() => presetFor(Number(props.work), props.variant));
+const found = computed(() => isCustom.value || Boolean(preset.value));
+const issuedSheet = computed(() => work.value?.id === 2 && preset.value && issuedSheetOf(preset.value.id));
 
 interface Group
 {
@@ -72,9 +62,12 @@ const groups = computed<Group[]>(() =>
 		];
 	}
 
+	const byPart = work.value.id === 3
+		? photosOf3
+		: photosOf2;
 	const photos = isCustom.value
 		? []
-		: photosOf2(number);
+		: byPart(number);
 
 	return work.value.parts.map((part) => ({
 		part: part.id,
@@ -84,8 +77,25 @@ const groups = computed<Group[]>(() =>
 	}));
 });
 
-function summary (task: TaskDef, p: VariantPreset): string
+function summary (task: TaskDef, p: VariantPreset | Variant3Preset): string
 {
+	if ('feistel' in p)
+	{
+		switch (task.slug)
+		{
+			case 'feistel':
+				return `k₁ = ${p.feistel.k1}, k₂ = ${p.feistel.k2} · ${p.feistel.encrypt} · ${p.feistel.decrypt}`;
+			case 'rsa':
+				return `n = ${p.rsa.n}, e = ${p.rsa.e} · ${p.rsa.encrypt} · ${p.rsa.decrypt}`;
+			case 'knapsack':
+				return `${p.knapsack.encrypt} · ${p.knapsack.decrypt}`;
+			case 'elgamal':
+				return `(${p.elgamal.p}, ${p.elgamal.alpha}, ${p.elgamal.beta}) · ${p.elgamal.encrypt} · ${p.elgamal.decrypt}`;
+			default:
+				return task.subtitle;
+		}
+	}
+
 	switch (task.slug)
 	{
 		case 'hill':
@@ -188,26 +198,26 @@ function summary2 (task: TaskDef, p: Variant2Preset): { tex: string; text: strin
 						{{ task.title }}
 					</h3>
 					<p
-						v-if="preset"
+						v-if="preset && !('minimal' in preset)"
 						class="seq mt-2 text-stone-600 dark:text-stone-400"
 					>
 						{{ summary(task, preset) }}
 					</p>
 					<div
-						v-else-if="preset2"
+						v-else-if="preset"
 						class="mt-2 space-y-1 text-stone-600 dark:text-stone-400"
 					>
 						<p
-							v-if="summary2(task, preset2).tex"
+							v-if="summary2(task, preset).tex"
 							class="overflow-x-auto text-sm"
 						>
-							<TexMath :tex="summary2(task, preset2).tex" />
+							<TexMath :tex="summary2(task, preset).tex" />
 						</p>
 						<p
-							v-if="summary2(task, preset2).text"
+							v-if="summary2(task, preset).text"
 							class="seq"
 						>
-							{{ summary2(task, preset2).text }}
+							{{ summary2(task, preset).text }}
 						</p>
 					</div>
 					<p
@@ -227,6 +237,7 @@ function summary2 (task: TaskDef, p: Variant2Preset): { tex: string; text: strin
 					Условие и тетрадь
 				</h3>
 				<PhotoGallery
+					:key="`${work.id}-${variant}-${group.part}`"
 					:photos="group.photos"
 					:gallery-id="`variant-${variant}-part-${group.part}`"
 				/>

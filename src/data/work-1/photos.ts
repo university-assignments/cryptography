@@ -1,22 +1,4 @@
-export interface Photo
-{
-	src: string;
-	thumb: string;
-	width: number;
-	height: number;
-	caption: string;
-
-	/** Предупреждение поверх фото: в тетради ошибка, правильное решение — на сайте. */
-	note?: PhotoNote;
-}
-
-export interface PhotoNote
-{
-	text: string;
-
-	/** Маршрут страницы с правильным решением. */
-	to: string;
-}
+import type { Photo, PhotoNote } from '@/data/photos';
 
 const BASE = `${import.meta.env.BASE_URL}photos/work-1`;
 

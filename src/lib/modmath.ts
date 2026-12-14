@@ -3,6 +3,21 @@ export function mod (a: number, m: number): number
 	return (a % m + m) % m;
 }
 
+/** Быстрое возведение в неотрицательную целую степень для небольших учебных модулей. */
+export function modPow (base: number, exponent: number, modulus: number): number
+{
+	let result = 1 % modulus;
+	let factor = mod(base, modulus);
+
+	for (let power = exponent; power > 0; power = Math.floor(power / 2))
+	{
+		if (power % 2) result = result * factor % modulus;
+		factor = factor * factor % modulus;
+	}
+
+	return result;
+}
+
 /** Расширенный алгоритм Евклида: g = gcd(a, b) = a·x + b·y. */
 export function egcd (a: number, b: number): { g: number; x: number; y: number }
 {

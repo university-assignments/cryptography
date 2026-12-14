@@ -1,10 +1,4 @@
-import type { Photo, PhotoNote } from '@/data/work-1/photos';
-
-export interface PartPhotos
-{
-	part: number;
-	photos: Photo[];
-}
+import type { PartPhotos, Photo, PhotoNote } from '@/data/photos';
 
 const BASE = `${import.meta.env.BASE_URL}photos/work-2`;
 const PAGE = { width: 960, height: 1280 };

@@ -1,4 +1,6 @@
-export type TaskSlug = 'hill' | 'square' | 'vigenere' | 'caesar' | 'playfair' | 'lrs-minimal' | 'lrs-cipher' | 'field-poly';
+export type TaskSlug = 'hill' | 'square' | 'vigenere' | 'caesar' | 'playfair'
+	| 'lrs-minimal' | 'lrs-cipher' | 'field-poly'
+	| 'feistel' | 'rsa' | 'knapsack' | 'elgamal';
 
 export interface TaskDef
 {
@@ -72,6 +74,23 @@ export const WORKS: WorkDef[] = [
 			{ id: 1, part: 1, number: 1, slug: 'lrs-minimal', title: 'Минимальное рекуррентное соотношение', subtitle: 'аннулирующий многочлен над Zp и регистр с обратной связью' },
 			{ id: 2, part: 2, number: 1, slug: 'lrs-cipher', title: 'Шифр на рекуррентной последовательности', subtitle: 'ключ — ЛРП над Z3, порядки матрицы и многочлена, период' },
 			{ id: 3, part: 2, number: 2, slug: 'field-poly', title: 'Минимальный многочлен в F16', subtitle: 'элемент поля, соотношение и последовательность над Z2' },
+		],
+	},
+	{
+		id: 3,
+		title: 'Контрольная №3',
+		subtitle: 'Сети Фейстеля и асимметричные системы шифрования',
+		variants: 6,
+		access: '272068fa1cec9085530b050efc83a4d6',
+		parts: [
+			{ id: 1, title: 'Часть 1. Сети Фейстеля' },
+			{ id: 2, title: 'Часть 2. Асимметричные системы шифрования' },
+		],
+		tasks: [
+			{ id: 1, part: 1, number: 1, slug: 'feistel', title: 'Сеть Фейстеля', subtitle: 'два раунда, блок из шести букв над Z₃₃' },
+			{ id: 2, part: 2, number: 1, slug: 'rsa', title: 'Криптосистема RSA', subtitle: 'русский алфавит, открытый и секретный ключи' },
+			{ id: 3, part: 2, number: 2, slug: 'knapsack', title: 'Рюкзак-ловушка', subtitle: 'восстановление рюкзака, шифрование и расшифрование' },
+			{ id: 4, part: 2, number: 3, slug: 'elgamal', title: 'Криптосистема Эль-Гамаля', subtitle: 'шифрование с рандомизаторами и расшифрование пар' },
 		],
 	},
 ];
