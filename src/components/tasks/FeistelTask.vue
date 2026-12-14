@@ -25,7 +25,7 @@ const cipher = useQueryParam('cipher', () => props.preset?.feistel.decrypt ?? ''
 
 const options = FEISTEL_FUNCTIONS.map(({ expr }, index) => ({
 	value: String(index + 1),
-	label: `${index + 1}. ${expr.replaceAll('·', '').replaceAll('k', 'kᵢ')}`,
+	label: `${index + 1}. ${expr.replace(/·/gu, '').replace(/k/gu, 'kᵢ')}`,
 }));
 
 function keyNumber (value: string): number
@@ -62,14 +62,21 @@ const parts = computed(() =>
 function functionTex (round?: FeistelRound): string
 {
 	const { expr } = FEISTEL_FUNCTIONS[config.value.formula - 1]!;
-	const tex = expr.replace(/max|min/gu, '\\$&');
+	const tex = expr.replace(/(max|min)\(([^)]+)\)|,/gu, (match, op, args) =>
+	{
+		if (match === ',') return ',\\allowbreak ';
 
-	if (!round) return tex.replaceAll('k', 'k_i').replaceAll('·', '');
+		return round
+			? `\\${op}(${args})`
+			: `\\${op}\\{${args}\\}`;
+	});
+
+	if (!round) return tex.replace(/·/gu, '').replace(/\bk/gu, 'k_i');
 
 	const [ x, y, z ] = round.argument;
 	const values: Record<string, number | undefined> = { k: round.key, x, y, z };
 
-	return tex.replace(/\b[kxyz]\b/gu, (v) => String(values[v])).replaceAll('·', '\\cdot ');
+	return tex.replace(/\b[kxyz]\b/gu, (v) => String(values[v])).replace(/·/gu, '\\cdot ');
 }
 
 function vector (digits: number[]): string
@@ -77,16 +84,10 @@ function vector (digits: number[]): string
 	return '(' + digits.join(',') + ')';
 }
 
-function reduction (digits: number[], reduced: number[]): string
+/** В обеих частях L слева, R справа. В обратном ходе вычисляем левую половину. */
+function roundCells (step: FeistelRound, decrypt: boolean): string[][]
 {
-	if (digits.every((v, j) => v === reduced[j])) return '';
-
-	return '\\equiv ' + vector(reduced) + '\\pmod{33}';
-}
-
-function roundLines (step: FeistelRound, decrypt: boolean): string[][]
-{
-	const { i, argument, base, raw, value, combined, result } = step;
+	const { i, argument, base, value, result } = step;
 	const from = decrypt
 		? i
 		: i - 1;
@@ -102,18 +103,16 @@ function roundLines (step: FeistelRound, decrypt: boolean): string[][]
 	const sign = decrypt
 		? '-'
 		: '+';
-	const call = `F_${i}(${side}_${from})`;
-
-	return [
-		[ `${other}_${to}=${side}_${from}=${vector(argument)}`, `\\qquad k_${i}=${step.key}` ],
-		[ call + '=', functionTex(step), '=' + vector(raw), reduction(raw, value) ],
-		[
-			`${side}_${to}=${other}_${from}${sign}${call}`,
-			`=${vector(base)}${sign}${vector(value)}`,
-			'=' + vector(combined),
-			reduction(combined, result),
-		],
+	const copy = [ `${other}_${to}=${side}_${from}=${vector(argument)}` ];
+	const calculation = [
+		`${side}_${to}=${other}_${from}${sign}F_${i}(${side}_${from})=${vector(base)}${sign}`,
+		`${functionTex(step)}=${vector(base)}${sign}`,
+		`${vector(value)}=${vector(result)}`,
 	];
+
+	return decrypt
+		? [ calculation, copy ]
+		: [ copy, calculation ];
 }
 </script>
 
@@ -176,10 +175,10 @@ function roundLines (step: FeistelRound, decrypt: boolean): string[][]
 				>{{ part.title }} {{ part.source }} = {{ part.word.toUpperCase() }}</span>
 			</TaskStatement>
 			<StepCard>
-				<p class="tex-line">
-					<TexMath tex="Z_{33},\quad F_i(x,y,z)=" />
-					<TexMath :tex="functionTex()" />
-					<TexMath :tex="`\\qquad k_1=${config.k1},\\ k_2=${config.k2}`" />
+				<p class="space-y-1 text-sm sm:text-base">
+					<TexMath class="block" tex="Z_{33}" />
+					<TexMath class="block" :tex="`F_i(x,y,z)=${functionTex()}`" />
+					<TexMath class="block" :tex="`k_1=${config.k1}\\qquad k_2=${config.k2}`" />
 				</p>
 				<p class="note">
 					А = 0, Е = 5, Ё = 6, …, Я = 32. Делим блок на две тройки и считаем каждую координату по модулю 33.
@@ -195,48 +194,45 @@ function roundLines (step: FeistelRound, decrypt: boolean): string[][]
 				>
 					{{ title }}. {{ result.error }}
 				</p>
-				<StepCard
-					v-else
-					:title="title"
-				>
+				<StepCard v-else>
 					<p class="seq">
-						{{ source }} = {{ result.input }} = ({{ result.inDigits.join(', ') }})
+						{{ direction === 'encrypt' ? 'а)' : 'б)' }} {{ source }} = {{ result.input }} = ({{ result.inDigits.join(', ') }})
 					</p>
-					<p
-						v-if="direction === 'encrypt'"
-						class="tex-line"
+					<table
+						class="rounds w-full table-fixed"
+						:aria-label="title"
 					>
-						<TexMath tex="L_i=R_{i-1}," />
-						<TexMath tex="R_i=L_{i-1}+F_i(R_{i-1})" />
-					</p>
-					<p
-						v-else
-						class="tex-line"
-					>
-						<TexMath tex="R_{i-1}=L_i," />
-						<TexMath tex="L_{i-1}=R_i-F_i(L_i)" />
-					</p>
-					<p class="tex-line">
-						<TexMath :tex="`L_${direction === 'encrypt' ? 0 : 2}=${vector(result.inDigits.slice(0, 3))}`" />
-						<TexMath :tex="`\\qquad R_${direction === 'encrypt' ? 0 : 2}=${vector(result.inDigits.slice(3))}`" />
-					</p>
-					<div
-						v-for="step in result.rounds"
-						:key="step.i"
-						class="space-y-1 border-t border-stone-200 pt-3 dark:border-stone-800"
-					>
-						<p
-							v-for="(line, index) in roundLines(step, direction === 'decrypt')"
-							:key="index"
-							class="tex-line"
-						>
-							<TexMath
-								v-for="(term, j) in line.filter(Boolean)"
-								:key="j"
-								:tex="term"
-							/>
-						</p>
-					</div>
+						<colgroup>
+							<col :class="direction === 'encrypt' ? 'w-1/3' : 'w-2/3'">
+							<col>
+						</colgroup>
+						<tbody>
+							<tr>
+								<td>
+									<TexMath :tex="`L_${direction === 'encrypt' ? 0 : 2}=${vector(result.inDigits.slice(0, 3))}`" />
+								</td>
+								<td>
+									<TexMath :tex="`R_${direction === 'encrypt' ? 0 : 2}=${vector(result.inDigits.slice(3))}`" />
+								</td>
+							</tr>
+							<tr
+								v-for="step in result.rounds"
+								:key="step.i"
+							>
+								<td
+									v-for="(lines, col) in roundCells(step, direction === 'decrypt')"
+									:key="col"
+								>
+									<TexMath
+										v-for="(line, j) in lines"
+										:key="j"
+										class="block"
+										:tex="line"
+									/>
+								</td>
+							</tr>
+						</tbody>
+					</table>
 					<p class="answer">
 						{{ target }} = ({{ result.outDigits.join(', ') }}) = {{ result.output }}
 					</p>
@@ -245,3 +241,24 @@ function roundLines (step: FeistelRound, decrypt: boolean): string[][]
 		</template>
 	</div>
 </template>
+
+<style scoped>
+.rounds {
+	font-size: clamp(0.75rem, 3.2vw, 1rem);
+	line-height: 1.8;
+}
+
+.rounds td {
+	vertical-align: top;
+	padding-block: 0.35em;
+}
+
+.rounds td:first-child {
+	padding-right: clamp(4px, 1.5vw, 20px);
+}
+
+.rounds td + td {
+	padding-left: clamp(4px, 1.5vw, 20px);
+	border-left: 1px solid currentColor;
+}
+</style>

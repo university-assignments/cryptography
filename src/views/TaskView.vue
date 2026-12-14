@@ -91,6 +91,7 @@ const siblings = computed(() =>
 		<component
 			:is="components[task.slug]"
 			:key="`${work.id}-${variant}-${task.id}`"
+			:class="{ 'work-3': work.id === 3 }"
 			:preset="preset"
 		/>
 
@@ -119,3 +120,19 @@ const siblings = computed(() =>
 		Такого задания нет.
 	</p>
 </template>
+
+<style scoped>
+/* Переносим векторы между координатами, чтобы цифры одного числа оставались вместе. */
+.work-3 :deep(.seq),
+.work-3 :deep(.answer) {
+	word-break: normal;
+	overflow-wrap: anywhere;
+}
+
+@media (max-width: 40rem) {
+	.work-3 :deep(.answer) {
+		font-size: 0.875rem;
+		letter-spacing: normal;
+	}
+}
+</style>

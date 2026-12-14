@@ -110,8 +110,8 @@ const decrypted = computed(() =>
 		<template v-if="key?.ok">
 			<StepCard>
 				<p class="tex-line">
-					<TexMath :tex="`K=(p,\\alpha,\\beta)=(${p},${key.alpha},${key.beta})`" />
-					<TexMath :tex="`\\mathbb{Z}_{${p}}`" />
+					<TexMath :tex="`K=(${p},${key.alpha},${key.beta})`" />
+					<TexMath :tex="`\\alpha=${key.alpha},\\quad\\beta=${key.beta},\\quad Z_{${p}}`" />
 				</p>
 				<p class="note">
 					A = 0, B = 1, …, Z = 25, «+» = 26, «*» = 27, «!» = 28
@@ -129,32 +129,39 @@ const decrypted = computed(() =>
 					v-else
 					title="а) Зашифровать"
 				>
+					<div class="flex flex-wrap items-baseline gap-x-8 gap-y-2">
+						<p class="seq">
+							X = {{ encrypted.input }}
+						</p>
+						<div class="grid grid-flow-col grid-rows-2 gap-x-6 overflow-x-auto text-sm">
+							<TexMath
+								v-for="(step, i) in encrypted.steps"
+								:key="i"
+								:tex="`r_{${i + 1}}=${step.r}`"
+							/>
+						</div>
+					</div>
 					<p class="seq">
-						X = {{ encrypted.input }} = ({{ encrypted.numbers.join(', ') }})
+						X = ({{ encrypted.numbers.join(', ') }})
 					</p>
-					<p class="tex-line">
-						<TexMath tex="b_i\equiv\alpha^{r_i}\pmod p" />
-						<TexMath tex="c_i\equiv x_i\cdot\beta^{r_i}\pmod p" />
-					</p>
-					<ol class="grid gap-4 text-sm md:grid-cols-2">
+					<ol class="space-y-3 text-sm">
 						<li
 							v-for="(step, i) in encrypted.steps"
 							:key="i"
 							class="min-w-0 border-t border-stone-200 pt-2 dark:border-stone-700"
 						>
-							<p class="seq font-semibold">
-								{{ i + 1 }}) {{ encrypted.input[i] }} → {{ step.x }}, r = {{ step.r }}
-							</p>
 							<p class="tex-line">
-								<TexMath :tex="`b_{${i + 1}}\\equiv ${key.alpha}^{${step.r}}\\equiv ${step.b}\\pmod{${p}}`" />
+								<TexMath :tex="`${i + 1})\\quad ${step.x}\\to (${step.b},${step.c})`" />
 							</p>
-							<p class="tex-line">
-								<TexMath :tex="`c_{${i + 1}}\\equiv ${step.x}\\cdot ${key.beta}^{${step.r}}`" />
-								<TexMath :tex="`\\equiv ${step.x}\\cdot ${step.betaPower} = ${step.x * step.betaPower}`" />
-								<TexMath :tex="`\\equiv ${step.c}\\pmod{${p}}`" />
+							<p class="tex-line pl-5">
+								<TexMath :tex="`r_{${i + 1}}=${step.r}`" />
 							</p>
-							<p class="seq">
-								({{ step.b }}, {{ step.c }}) → {{ step.pair }}
+							<p class="tex-line pl-5">
+								<TexMath :tex="`b_{${i + 1}}=${key.alpha}^{${step.r}}\\pmod{${p}}=${step.b}`" />
+							</p>
+							<p class="tex-line pl-5">
+								<TexMath :tex="`c_{${i + 1}}=${step.x}\\cdot ${key.beta}^{${step.r}}\\pmod{${p}}`" />
+								<TexMath :tex="`=${step.x}\\cdot ${step.betaPower}\\pmod{${p}}=${step.c}`" />
 							</p>
 						</li>
 					</ol>
@@ -184,8 +191,7 @@ const decrypted = computed(() =>
 						Y = {{ decrypted.input }} = ({{ decrypted.numbers.join(', ') }})
 					</p>
 					<p class="tex-line">
-						<TexMath tex="\beta\equiv\alpha^a\pmod p" />
-						<TexMath :tex="`\\Rightarrow ${key.alpha}^{a}\\equiv ${key.beta}\\pmod{${p}}`" />
+						<TexMath tex="\beta=\alpha^a\pmod{p},\qquad a=\,?" />
 					</p>
 					<div class="overflow-x-auto">
 						<table class="text-center font-mono text-xs sm:text-sm">
@@ -205,7 +211,7 @@ const decrypted = computed(() =>
 								</tr>
 								<tr>
 									<th class="pr-2 text-left whitespace-nowrap">
-										{{ key.alpha }}<sup>a</sup> mod {{ p }}
+										{{ key.alpha }}<sup>a</sup>
 									</th>
 									<td
 										v-for="(power, a) in key.powers"
@@ -220,31 +226,25 @@ const decrypted = computed(() =>
 						</table>
 					</div>
 					<p class="tex-line">
-						<TexMath :tex="`a=${key.a}`" />
-						<TexMath :tex="`x_i\\equiv c_i\\cdot(b_i^{${key.a}})^{-1}\\pmod{${p}}`" />
+						<TexMath :tex="`\\Rightarrow a=${key.a}`" />
 					</p>
-					<ol class="grid gap-4 text-sm md:grid-cols-2">
+					<ol class="space-y-3 text-sm">
 						<li
 							v-for="(step, i) in decrypted.steps"
 							:key="i"
 							class="min-w-0 border-t border-stone-200 pt-2 dark:border-stone-700"
 						>
-							<p class="seq font-semibold">
-								{{ i + 1 }}) {{ decrypted.input.slice(2 * i, 2 * i + 2) }} → ({{ step.b }}, {{ step.c }})
-							</p>
 							<p class="tex-line">
+								<TexMath :tex="`(${step.b},${step.c})\\to ${step.c}\\cdot(${step.b}^{${key.a}})^{-1}\\pmod{${p}}`" />
+								<TexMath :tex="`=${step.c}\\cdot ${step.power}^{-1}\\pmod{${p}}`" />
+								<TexMath :tex="`=${step.c}\\cdot ${step.inverse}\\pmod{${p}}`" />
+								<TexMath :tex="`=${step.product}\\pmod{${p}}=${step.x}`" />
+								<span class="font-mono font-semibold">→ {{ step.letter }}</span>
+							</p>
+							<p class="tex-line text-xs">
 								<TexMath :tex="`${step.b}^{${key.a}}\\equiv ${step.power}\\pmod{${p}}`" />
 								<TexMath :tex="`${step.power}^{-1}\\equiv ${step.inverse}\\pmod{${p}}`" />
-							</p>
-							<p class="tex-line">
 								<TexMath :tex="`${step.power}\\cdot ${step.inverse}=${step.power * step.inverse}\\equiv 1\\pmod{${p}}`" />
-							</p>
-							<p class="tex-line">
-								<TexMath :tex="`x_{${i + 1}}\\equiv ${step.c}\\cdot(${step.b}^{${key.a}})^{-1}`" />
-								<TexMath :tex="`\\equiv ${step.c}\\cdot ${step.power}^{-1}`" />
-								<TexMath :tex="`\\equiv ${step.c}\\cdot ${step.inverse} = ${step.product}`" />
-								<TexMath :tex="`\\equiv ${step.x}\\pmod{${p}}`" />
-								<span class="font-mono font-semibold">→ {{ step.letter }}</span>
 							</p>
 						</li>
 					</ol>

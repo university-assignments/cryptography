@@ -30,6 +30,8 @@ const cipher = useQueryParam('cipher', () => props.preset?.knapsack.decrypt ?? '
 const pad = useQueryParam('pad', '');
 const trim = useQueryParam('trim', '');
 
+/* В шестом варианте параметры и слово занимают отдельные строки, суммы записаны через стрелку. */
+const separateLines = computed(() => props.preset?.id === 6);
 const key = computed(() => recoverKnapsack(weights.value, unsigned(n.value), unsigned(c.value)));
 const encrypted = computed(() =>
 {
@@ -74,10 +76,26 @@ function decomposition (z: number, terms: number[]): string[]
 		if (rest && used.length + 1 < terms.length) steps.push(`=${used.join('+')}+${rest}`);
 	}
 
-	if (used.length > 1) steps.push(`=${used.join('+')}`);
+	if (used.length) steps.push(`=${used.join('+')}`);
 
 	return steps;
 }
+
+/* На последних двух листах вектор x записан справа от разложения. */
+function inlineVector (count: number): boolean
+{
+	return !props.preset || props.preset.id >= 5 || props.preset.id === 3 && count === 1;
+}
+
+const letterGroups = computed(() =>
+{
+	if (!decrypted.value?.ok) return [];
+
+	const { bits, indices } = decrypted.value;
+
+	return indices.map((_, i) => bits.slice(i * LETTER_BITS, (i + 1) * LETTER_BITS).split('').
+		join(', '));
+});
 </script>
 
 <template>
@@ -160,34 +178,45 @@ function decomposition (z: number, terms: number[]): string[]
 		</p>
 		<template v-else>
 			<StepCard title="Восстановить исходный рюкзак">
-				<SequenceLine
-					label="B"
-					:values="key.b"
-				/>
+				<div
+					class="seq flex flex-wrap items-start gap-x-8 gap-y-1"
+					:class="{ 'flex-col': separateLines }"
+				>
+					<span>B = ({{ key.b.join(', ') }})</span>
+					<div
+						class="flex gap-x-6"
+						:class="{ 'sm:flex-col': !separateLines }"
+					>
+						<span>n = {{ key.n }}</span>
+						<span>c = {{ key.c }}</span>
+					</div>
+				</div>
 				<p class="tex-line">
-					<TexMath :tex="bezoutTex(key)" />
+					<TexMath tex="c^{-1}\pmod{n}" />
+					<TexMath :tex="`=${key.c}^{-1}\\pmod{${key.n}}=${key.inverse}`" />
+				</p>
+				<p class="note overflow-x-auto">
+					Проверяем обратный элемент по равенству <TexMath :tex="bezoutTex(key)" />.
 				</p>
 				<p class="tex-line">
-					<TexMath :tex="`c^{-1}=${key.c}^{-1}\\bmod ${key.n}=${key.inverse}`" />
-				</p>
-				<p class="tex-line">
-					<TexMath tex="A=c^{-1}\cdot B\bmod n" />
+					<TexMath tex="A=c^{-1}\cdot B\pmod{n}" />
 				</p>
 				<p
 					v-for="(weight, i) in key.b"
 					:key="i"
-					class="tex-line"
+					class="tex-line text-sm sm:text-base"
 				>
-					<TexMath :tex="`a_{${i + 1}}=${key.inverse}\\cdot ${weight}\\bmod ${key.n}=${key.a[i]}`" />
+					<TexMath :tex="`a_{${i + 1}}=${key.inverse}\\cdot ${weight}`" />
+					<TexMath :tex="`\\pmod{${key.n}}=${key.a[i]}`" />
 				</p>
-				<p class="answer">
-					A = ({{ key.a.join(', ') }})
-				</p>
-				<p class="tex-line">
-					<TexMath :tex="`\\sum_{i=1}^{${key.a.length}} a_i=${key.sum}<${key.n}=n`" />
-				</p>
+				<div class="flex flex-wrap items-center gap-x-6 gap-y-2">
+					<p class="answer">
+						A = ({{ key.a.join(', ') }})
+					</p>
+					<TexMath :tex="`\\displaystyle\\sum_{i=1}^{${key.a.length}} a_i=${key.sum}`" />
+				</div>
 				<p class="note">
-					Каждый вес A больше суммы всех предыдущих. Поэтому при расшифровании можно выбирать веса от большего к меньшему.
+					Каждый вес A больше суммы предыдущих, а сумма всех весов меньше модуля ({{ key.sum }} &lt; {{ key.n }}).
 				</p>
 			</StepCard>
 
@@ -202,17 +231,22 @@ function decomposition (z: number, terms: number[]): string[]
 					v-else
 					title="а) Зашифровать"
 				>
-					<p class="seq">
-						X = {{ encrypted.input }} = ({{ encrypted.indices.join(', ') }})
-					</p>
-					<p class="note">
-						A = 0, B = 1, …, Z = 25. Записываем номера по пять бит, затем делим всю строку на блоки по числу весов B.
+					<p
+						v-if="separateLines"
+						class="seq"
+					>
+						X = {{ encrypted.input }}
 					</p>
 					<SequenceLine
-						label="x"
+						:label="separateLines ? 'X' : `X = ${encrypted.input}`"
 						:values="encrypted.bits.split('').map(Number)"
-						:group="LETTER_BITS"
+						:group="key.b.length"
+						class="overflow-x-auto pt-1"
 					/>
+					<p class="note">
+						A = 0, B = 1, …, Z = 25. Записываем номера ({{ encrypted.indices.join(', ') }}) по пять бит.
+						Дуги показывают блоки по числу весов B. Для каждого блока складываем веса B на местах единиц.
+					</p>
 					<p
 						v-if="encrypted.padding"
 						class="note"
@@ -228,9 +262,6 @@ function decomposition (z: number, terms: number[]): string[]
 							</template>
 						</template>
 					</p>
-					<p class="tex-line">
-						<TexMath :tex="`y_j=\\sum_{i=1}^{${key.b.length}} x_{ji} b_i`" />
-					</p>
 					<p
 						v-for="(block, i) in encrypted.blocks"
 						:key="i"
@@ -241,10 +272,10 @@ function decomposition (z: number, terms: number[]): string[]
 							:key="j"
 							:class="{ pad: i * key.b.length + j >= encrypted.bits.length }"
 						>{{ j ? ', ' : '' }}{{ bit }}</span>)</span>
-						<TexMath :tex="`\\to y_{${i + 1}}=${block.terms.length > 1 ? block.terms.join('+') + '=' : ''}${block.value}`" />
+						<TexMath :tex="`${separateLines ? '\\to' : '='} ${block.terms.length > 1 ? block.terms.join('+') + '=' : ''}${block.value}`" />
 					</p>
 					<p class="answer">
-						Y = ({{ encrypted.output.join(', ') }})
+						y = ({{ encrypted.output.join(', ') }})
 					</p>
 				</StepCard>
 			</template>
@@ -260,12 +291,19 @@ function decomposition (z: number, terms: number[]): string[]
 					v-else
 					title="б) Расшифровать"
 				>
-					<SequenceLine
-						label="Y"
-						:values="decrypted.input"
-					/>
+					<p class="seq">
+						y = ({{ decrypted.input.join(', ') }})
+					</p>
 					<p class="tex-line">
-						<TexMath tex="z_j=c^{-1}\cdot y_j\bmod n" />
+						<TexMath tex="z=c^{-1}\cdot y\pmod{n}" />
+					</p>
+					<p
+						v-for="(block, i) in decrypted.blocks"
+						:key="i"
+						class="tex-line text-sm sm:text-base"
+					>
+						<TexMath :tex="`z_{${i + 1}}=${key.inverse}\\cdot ${decrypted.input[i]}`" />
+						<TexMath :tex="`\\pmod{${key.n}}=${block.z}`" />
 					</p>
 					<p class="note">
 						Вычитаем из остатка наибольший подходящий вес A. В позициях выбранных весов ставим единицы, в остальных — нули.
@@ -273,34 +311,38 @@ function decomposition (z: number, terms: number[]): string[]
 					<div
 						v-for="(block, i) in decrypted.blocks"
 						:key="i"
-						class="space-y-1"
+						class="flex flex-wrap gap-x-8 gap-y-1 text-sm sm:text-base"
+						:class="{ 'flex-col': !inlineVector(block.terms.length) }"
 					>
-						<p class="tex-line">
-							<TexMath :tex="`z_{${i + 1}}=${key.inverse}\\cdot ${decrypted.input[i]}\\bmod ${key.n}=${block.z}`" />
-						</p>
-						<p class="tex-line">
+						<p class="tex-line min-w-0">
 							<TexMath :tex="String(block.z)" />
 							<TexMath
 								v-for="step in decomposition(block.z, block.terms)"
 								:key="step"
 								:tex="step"
 							/>
-							<TexMath :tex="`\\Rightarrow x_{${i + 1}}=(${block.bits.split('').join(',')})`" />
+						</p>
+						<p class="tex-line min-w-0">
+							<TexMath :tex="`x=(${block.bits.split('').join(',')})`" />
 						</p>
 					</div>
-					<p
-						v-if="decrypted.padding"
-						class="note"
-					>
-						Отбрасываем добивку справа <span class="font-mono">{{ decrypted.padding }}</span>. Оставшиеся биты группируем по пять.
+					<p class="seq leading-8">
+						x = (<template
+							v-for="(group, i) in letterGroups"
+							:key="i"
+						><span class="arc inline-block whitespace-nowrap">{{ group }}</span><template v-if="i + 1 < letterGroups.length">, </template></template><span
+							v-if="decrypted.padding"
+							class="pad inline-block"
+						>, {{ decrypted.padding.split('').join(', ') }}</span>)
 					</p>
-					<SequenceLine
-						label="x"
-						:values="decrypted.bits.split('').map(Number)"
-						:group="LETTER_BITS"
-					/>
+					<p class="note">
+						<template v-if="decrypted.padding">
+							Биты за последней дугой ({{ decrypted.padding }}) — добивка.
+						</template>
+						Группы по пять бит дают номера букв ({{ decrypted.indices.join(', ') }}).
+					</p>
 					<p class="answer">
-						X = ({{ decrypted.indices.join(', ') }}) = {{ decrypted.output }}
+						X = {{ decrypted.output }}
 					</p>
 				</StepCard>
 			</template>
