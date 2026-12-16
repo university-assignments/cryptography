@@ -239,12 +239,6 @@ const decrypted = computed(() =>
 								<TexMath :tex="`=${step.c}\\cdot ${step.power}^{-1}\\pmod{${p}}`" />
 								<TexMath :tex="`=${step.c}\\cdot ${step.inverse}\\pmod{${p}}`" />
 								<TexMath :tex="`=${step.product}\\pmod{${p}}=${step.x}`" />
-								<span class="font-mono font-semibold">→ {{ step.letter }}</span>
-							</p>
-							<p class="tex-line text-xs">
-								<TexMath :tex="`${step.b}^{${key.a}}\\equiv ${step.power}\\pmod{${p}}`" />
-								<TexMath :tex="`${step.power}^{-1}\\equiv ${step.inverse}\\pmod{${p}}`" />
-								<TexMath :tex="`${step.power}\\cdot ${step.inverse}=${step.power * step.inverse}\\equiv 1\\pmod{${p}}`" />
 							</p>
 						</li>
 					</ol>

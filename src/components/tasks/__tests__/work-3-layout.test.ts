@@ -65,10 +65,15 @@ describe('КР3, запись решения на листе', () =>
 		expect(text(html)).toContain('z=c^{-1}\\cdoty\\pmod{n}');
 	});
 
-	it('в расшифровании Эль-Гамаля показывает каждую подстановку с модулем', async () =>
+	it('в расшифровании Эль-Гамаля заканчивает каждую цепочку числом и пишет слово один раз', async () =>
 	{
-		const solution = text(await render(ElGamalTask));
+		const html = await render(ElGamalTask);
+		const decrypt = html.slice(html.indexOf('id="decrypt"'));
+		const pairs = Array.from(decrypt.matchAll(/<li\b[^>]*>(.*?)<\/li>/gsu), ([ , item ]) => text(item!));
 
-		expect(solution).toContain('(17,11)\\to11\\cdot(17^{10})^{-1}\\pmod{29}=11\\cdot28^{-1}\\pmod{29}=11\\cdot28\\pmod{29}=308\\pmod{29}=18');
+		expect(pairs).toHaveLength(4);
+		expect(pairs[0]).toBe('(17,11)\\to11\\cdot(17^{10})^{-1}\\pmod{29}=11\\cdot28^{-1}\\pmod{29}=11\\cdot28\\pmod{29}=308\\pmod{29}=18');
+		expect(pairs.map((pair) => pair.match(/=(\d+)$/u)?.[1])).toEqual([ '18', '4', '4', '3' ]);
+		expect(text(decrypt)).toContain('X=(18,4,4,3)=SEED');
 	});
 });
