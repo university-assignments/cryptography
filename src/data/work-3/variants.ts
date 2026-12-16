@@ -23,7 +23,7 @@ export const VARIANTS_3: Variant3Preset[] = [
 		feistel: { formula: 2, k1: 15, k2: 13, encrypt: 'ЛИСИЦА', decrypt: 'ЪФЛВОЦ' },
 		rsa: { n: 33, e: 3, encrypt: 'РИБОСОМА', decrypt: 'ЪИЛЩТ' },
 		knapsack: { ...BAG, encrypt: 'BAUM', decrypt: '12804,12800,802,2800' },
-		elgamal: { p: 29, alpha: 2, beta: 3, randomizers: '2,4,7,6', encrypt: 'SIDE', decrypt: 'I*G*DRHO' },
+		elgamal: { p: 29, alpha: 2, beta: 3, randomizers: '2,4,7,6', encrypt: 'SIDE', decrypt: 'J*G*DRHO' },
 	},
 	{
 		id: 3,

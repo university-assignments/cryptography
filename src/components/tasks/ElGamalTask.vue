@@ -79,7 +79,8 @@ const decrypted = computed(() =>
 				v-model="cipher"
 				class="col-span-2"
 				label="б) Расшифровать"
-				placeholder="I*G*DRHO"
+				placeholder="J*G*DRHO"
+				:hint="preset?.id === 2 ? 'На выданном листе первая пара J* (9, 27). В тетради вместо J записана I.' : undefined"
 			/>
 			<ResetButton
 				class="col-span-full justify-self-start"

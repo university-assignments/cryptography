@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { VARIANTS_3 } from '@/data/work-3/variants';
+import { findVariant3, VARIANTS_3 } from '@/data/work-3/variants';
 import { elGamalDecrypt, elGamalEncrypt, solveElGamalKey } from '../elgamal';
 
 const ANSWERS: Record<number, { a: number; encrypt: string; decrypt: string }> = {
 	1: { a: 10, encrypt: 'NUUHTU**', decrypt: 'SEED' },
-	2: { a: 5, encrypt: 'ERQKMHGQ', decrypt: 'BOUT' },
+	2: { a: 5, encrypt: 'ERQKMHGQ', decrypt: 'ROUT' },
 	3: { a: 6, encrypt: 'JSHCMP*U', decrypt: 'LEER' },
 	4: { a: 7, encrypt: 'NHHOGPRQ', decrypt: 'WEIN' },
 	5: { a: 10, encrypt: 'DIQLIBGF', decrypt: 'HEBE' },
@@ -62,6 +62,20 @@ describe('Эль-Гамаль, подробные вычисления и сво
 		const result = elGamalDecrypt(key, 'J*');
 
 		expect(result.ok && result.steps).toEqual([{ b: 9, c: 27, power: 5, inverse: 6, product: 162, x: 17, letter: 'R' }]);
+	});
+
+	it('в варианте 2 шифртекст с выданного листа начинается с J* и даёт ROUT', () =>
+	{
+		const { elgamal } = findVariant3(2)!;
+
+		expect(elgamal).toMatchObject({ p: 29, alpha: 2, beta: 3, encrypt: 'SIDE', decrypt: 'J*G*DRHO' });
+		const result = elGamalDecrypt(key, elgamal.decrypt);
+
+		if (!result.ok) throw new Error(result.error);
+
+		expect(result.numbers).toEqual([ 9, 27, 6, 27, 3, 17, 7, 14 ]);
+		expect(result.steps.map((step) => step.x)).toEqual([ 17, 14, 20, 19 ]);
+		expect(result.output).toBe('ROUT');
 	});
 
 	it('в варианте 4 для L умножает 17⁷ mod 29 на номер буквы', () =>

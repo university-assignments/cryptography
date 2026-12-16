@@ -67,6 +67,12 @@ export function photosOf3 (variant: number): PartPhotos[]
 		to: `${task(4)}#decrypt`,
 	};
 
+	if (variant === 2)
+	{
+		decrypt.note.kind = 'error';
+		decrypt.note.text = `На листе ${preset.elgamal.decrypt}. В тетради вместо J* взята пара I*. Первая пара (9, 27) даёт 17, поэтому ответ ROUT. Распишите вычисления для каждой пары полностью.`;
+	}
+
 	return [
 		{ part: 1, photos: [ photo(1, 'sheet', 'Часть 1 · Условие', sheets[0]), feistel ] },
 		{

@@ -76,7 +76,13 @@ describe.each(VARIANTS_3)('КР3, вариант $id', ({ id, rsa }) =>
 		expect(presetFor(3, String(id))).toBe(VARIANTS_3[id - 1]);
 		const notebook = parts[1]!.photos;
 
-		expect(notebook[5]!.note).toMatchObject({ kind: 'incomplete', to: `/work/3/variant/${id}/task/4#decrypt` });
+		expect(notebook[5]!.note).toMatchObject({
+			kind: id === 2
+				? 'error'
+				: 'incomplete',
+			to: `/work/3/variant/${id}/task/4#decrypt`,
+		});
+		if (id === 2) expect(notebook[5]!.note!.text).toContain('J*G*DRHO');
 		expect(Boolean(notebook[2]!.original)).toBe(id <= 2);
 		expect(Boolean(notebook[4]!.note)).toBe(id === 4);
 		expect(Boolean(parts[0]!.photos[1]!.note)).toBe(id === 5);
