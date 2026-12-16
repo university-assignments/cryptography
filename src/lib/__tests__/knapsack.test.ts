@@ -68,6 +68,33 @@ describe('рюкзак с произвольными данными', () =>
 {
 	const key = keyFor(1);
 
+	it('повторяет пример с практики с шифрованием DOG и расшифрованием GHOSTS', () =>
+	{
+		const practice = recoverKnapsack('290,580,469,321,25,50', 617, 145);
+
+		if (!practice.ok) throw new Error(practice.error);
+
+		expect(practice).toMatchObject({ inverse: 200, a: [ 2, 4, 16, 32, 64, 128 ], sum: 246 });
+		expect(knapsackEncrypt('DOG', practice)).toMatchObject({
+			ok: true,
+			padding: '000',
+			blocks: [{ bits: '000110' }, { bits: '111000' }, { bits: '110000' }],
+			output: [ 346, 1339, 870 ],
+		});
+		expect(knapsackDecrypt('790,1420,1191,809,895', practice)).toMatchObject({
+			ok: true,
+			blocks: [
+				{ z: 48, bits: '001100' },
+				{ z: 180, bits: '011101' },
+				{ z: 38, bits: '110100' },
+				{ z: 146, bits: '101001' },
+				{ z: 70, bits: '110010' },
+			],
+			padding: '',
+			output: 'GHOSTS',
+		});
+	});
+
 	it('показывает выбранные веса в порядке вычитания и биты в исходном порядке', () =>
 	{
 		const result = knapsackDecrypt('13801 15604; 14804, 2000', key);

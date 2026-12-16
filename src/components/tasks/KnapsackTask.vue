@@ -30,9 +30,26 @@ const cipher = useQueryParam('cipher', () => props.preset?.knapsack.decrypt ?? '
 const pad = useQueryParam('pad', '');
 const trim = useQueryParam('trim', '');
 
-/* В шестом варианте параметры и слово занимают отдельные строки, суммы записаны через стрелку. */
+/* В шестом варианте параметры и слово занимают отдельные строки. */
 const separateLines = computed(() => props.preset?.id === 6);
 const key = computed(() => recoverKnapsack(weights.value, unsigned(n.value), unsigned(c.value)));
+const checks = computed(() =>
+{
+	if (!key.value.ok) return [];
+
+	const { a } = key.value;
+	let total = 0;
+
+	return a.slice(1).map((weight, i) =>
+	{
+		total += a[i]!;
+		const terms = a.slice(0, i + 1).join('+');
+
+		return i === 0
+			? `${weight}>${terms}`
+			: `${weight}>${terms}=${total}`;
+	});
+});
 const encrypted = computed(() =>
 {
 	if (!key.value.ok || !text.value.trim()) return null;
@@ -62,6 +79,22 @@ function bezoutTex ({ c, n, bezout: { x, y } }: KnapsackKey): string
 	return `${c}\\cdot ${factor}${sign}${n}\\cdot ${Math.abs(y)}=1`;
 }
 
+function underline (value: number): string
+{
+	return `\\underline{${value}}`;
+}
+
+function encryptionSum (terms: number[], value: number): string
+{
+	if (!terms.length) return '\\to 0';
+
+	const sum = terms.map(underline).join('+');
+
+	return terms.length === 1
+		? `\\to ${sum}`
+		: `\\to ${sum}=${value}`;
+}
+
 /** Разложение по шагам, например 169 = 101 + 68 = 101 + 64 + 4. */
 function decomposition (z: number, terms: number[]): string[]
 {
@@ -72,7 +105,7 @@ function decomposition (z: number, terms: number[]): string[]
 	for (const weight of terms)
 	{
 		rest -= weight;
-		used.push(`\\underline{${weight}}`);
+		used.push(underline(weight));
 		if (rest && used.length + 1 < terms.length) steps.push(`=${used.join('+')}+${rest}`);
 	}
 
@@ -81,10 +114,16 @@ function decomposition (z: number, terms: number[]): string[]
 	return steps;
 }
 
-/* На последних двух листах вектор x записан справа от разложения. */
-function inlineVector (count: number): boolean
+function blockVector (bits: string): string
 {
-	return !props.preset || props.preset.id >= 5 || props.preset.id === 3 && count === 1;
+	const values = bits.split('').map((bit) =>
+	{
+		return bit === '1'
+			? underline(1)
+			: '0';
+	});
+
+	return `\\to (${values.join(',')})`;
 }
 
 const letterGroups = computed(() =>
@@ -209,14 +248,32 @@ const letterGroups = computed(() =>
 					<TexMath :tex="`a_{${i + 1}}=${key.inverse}\\cdot ${weight}`" />
 					<TexMath :tex="`\\pmod{${key.n}}=${key.a[i]}`" />
 				</p>
-				<div class="flex flex-wrap items-center gap-x-6 gap-y-2">
-					<p class="answer">
-						A = ({{ key.a.join(', ') }})
-					</p>
-					<TexMath :tex="`\\displaystyle\\sum_{i=1}^{${key.a.length}} a_i=${key.sum}`" />
-				</div>
-				<p class="note">
-					Каждый вес A больше суммы предыдущих, а сумма всех весов меньше модуля ({{ key.sum }} &lt; {{ key.n }}).
+				<p class="answer w-fit max-w-full">
+					A = ({{ key.a.join(', ') }})
+				</p>
+				<template v-if="checks.length">
+					<h4 class="step-title">
+						Проверка сверхвозрастания
+					</h4>
+					<!-- В конспекте неравенства заполняют сначала левую колонку, затем правую. -->
+					<div
+						class="checks grid grid-flow-col gap-x-3 gap-y-1 sm:gap-x-8"
+						:style="{ gridTemplateRows: `repeat(${Math.ceil(checks.length / 2)}, auto)` }"
+					>
+						<TexMath
+							v-for="check in checks"
+							:key="check"
+							:tex="check"
+							class="overflow-x-auto py-0.5 text-balance"
+						/>
+					</div>
+				</template>
+				<p class="tex-line text-sm sm:text-base">
+					<TexMath :tex="key.a.length > 1 ? `S=${key.a.join('+')}=${key.sum}` : `S=${key.sum}`" />
+				</p>
+				<p class="tex-line gap-x-6 text-sm sm:text-base">
+					<TexMath tex="n>S" />
+					<TexMath :tex="`${key.n}>${key.sum}`" />
 				</p>
 			</StepCard>
 
@@ -267,12 +324,13 @@ const letterGroups = computed(() =>
 						:key="i"
 						class="tex-line"
 					>
-						<span class="seq">(<span
+						<span class="seq">(<template
 							v-for="(bit, j) in block.bits"
 							:key="j"
-							:class="{ pad: i * key.b.length + j >= encrypted.bits.length }"
-						>{{ j ? ', ' : '' }}{{ bit }}</span>)</span>
-						<TexMath :tex="`${separateLines ? '\\to' : '='} ${block.terms.length > 1 ? block.terms.join('+') + '=' : ''}${block.value}`" />
+						>{{ j ? ', ' : '' }}<span
+							:class="{ pad: i * key.b.length + j >= encrypted.bits.length, 'underline underline-offset-4': bit === '1' }"
+						>{{ bit }}</span></template>)</span>
+						<TexMath :tex="encryptionSum(block.terms, block.value)" />
 					</p>
 					<p class="answer">
 						y = ({{ encrypted.output.join(', ') }})
@@ -297,6 +355,9 @@ const letterGroups = computed(() =>
 					<p class="tex-line">
 						<TexMath tex="z=c^{-1}\cdot y\pmod{n}" />
 					</p>
+					<p class="note">
+						Вычитаем из остатка наибольший подходящий вес A. В позициях выбранных весов ставим единицы, в остальных — нули.
+					</p>
 					<p
 						v-for="(block, i) in decrypted.blocks"
 						:key="i"
@@ -304,28 +365,13 @@ const letterGroups = computed(() =>
 					>
 						<TexMath :tex="`z_{${i + 1}}=${key.inverse}\\cdot ${decrypted.input[i]}`" />
 						<TexMath :tex="`\\pmod{${key.n}}=${block.z}`" />
+						<TexMath
+							v-for="step in decomposition(block.z, block.terms)"
+							:key="step"
+							:tex="step"
+						/>
+						<TexMath :tex="blockVector(block.bits)" />
 					</p>
-					<p class="note">
-						Вычитаем из остатка наибольший подходящий вес A. В позициях выбранных весов ставим единицы, в остальных — нули.
-					</p>
-					<div
-						v-for="(block, i) in decrypted.blocks"
-						:key="i"
-						class="flex flex-wrap gap-x-8 gap-y-1 text-sm sm:text-base"
-						:class="{ 'flex-col': !inlineVector(block.terms.length) }"
-					>
-						<p class="tex-line min-w-0">
-							<TexMath :tex="String(block.z)" />
-							<TexMath
-								v-for="step in decomposition(block.z, block.terms)"
-								:key="step"
-								:tex="step"
-							/>
-						</p>
-						<p class="tex-line min-w-0">
-							<TexMath :tex="`x=(${block.bits.split('').join(',')})`" />
-						</p>
-					</div>
 					<p class="seq leading-8">
 						x = (<template
 							v-for="(group, i) in letterGroups"
@@ -349,3 +395,11 @@ const letterGroups = computed(() =>
 		</template>
 	</div>
 </template>
+
+<style scoped>
+.checks {
+	grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+	max-width: 38rem;
+	font-size: clamp(0.75rem, 3.2vw, 1rem);
+}
+</style>

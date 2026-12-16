@@ -11,11 +11,11 @@ import KnapsackTask from '../KnapsackTask.vue';
 import RsaTask from '../RsaTask.vue';
 
 // Проверяем порядок записи формул, не привязываясь к внутренней разметке KaTeX.
-vi.mock('@/components/TexMath.vue', () => ({ default: ({ tex }: { tex: string }) => tex }));
+vi.mock('@/components/TexMath.vue', () => ({ default: ({ tex }: { tex: string }) => `$${tex}$` }));
 
-async function render (task: Component): Promise<string>
+async function render (task: Component, preset = VARIANTS_3[0]): Promise<string>
 {
-	const app = createSSRApp(task, { preset: VARIANTS_3[0] });
+	const app = createSSRApp(task, { preset });
 
 	app.use(createRouter({ history: createMemoryHistory(), routes: [] }));
 
@@ -24,7 +24,20 @@ async function render (task: Component): Promise<string>
 
 function text (html: string): string
 {
-	return html.replace(/<[^>]*>/gu, '').replace(/\s+/gu, '');
+	return html.replace(/<[^>]*>/gu, '').replace(/[\s$]+/gu, '');
+}
+
+function expectKnapsackChecks (html: string, formulas: string[]): void
+{
+	const solution = html.replace(/<[^>]*>/gu, '').replace(/&gt;/gu, '>').
+		replace(/\\allowbreak/gu, '');
+	const checks = solution.split('Проверка сверхвозрастания')[1];
+
+	// Границы формул сохраняем, чтобы n > S и подстановка были самостоятельными записями.
+	expect(checks).toBeDefined();
+	const actual = Array.from(checks!.matchAll(/\$([^$]+)\$/gu), ([ , tex ]) => tex!.replace(/\s+/gu, ''));
+
+	expect(actual.slice(0, formulas.length)).toEqual(formulas);
 }
 
 describe('КР3, запись решения на листе', () =>
@@ -63,6 +76,43 @@ describe('КР3, запись решения на листе', () =>
 		expect(text(html)).toContain('B=(800,2000,12800,201,2,4)n=19999c=200c^{-1}\\pmod{n}=200^{-1}\\pmod{19999}=100');
 		expect(text(html)).toContain('A=c^{-1}\\cdotB\\pmod{n}');
 		expect(text(html)).toContain('z=c^{-1}\\cdoty\\pmod{n}');
+	});
+
+	it.each(VARIANTS_3)('рюкзак, вариант $id. Проверка сверхвозрастания по колонкам, сумма и сравнение с модулем', async (preset) =>
+	{
+		expectKnapsackChecks(await render(KnapsackTask, preset), [
+			'10>4',
+			'64>4+10=14',
+			'101>4+10+64=78',
+			'200>4+10+64+101=179',
+			'400>4+10+64+101+200=379',
+			'S=4+10+64+101+200+400=779',
+			'n>S',
+			'19999>779',
+		]);
+	});
+
+	it('пересчитывает проверку для другого рюкзака по восстановленным весам A', async () =>
+	{
+		const preset = { ...VARIANTS_3[0]!, knapsack: { b: '2,4,8', n: 11, c: 2, encrypt: '', decrypt: '' } };
+
+		expectKnapsackChecks(await render(KnapsackTask, preset), [ '2>1', '4>1+2=3', 'S=1+2+4=7', 'n>S', '11>7' ]);
+	});
+
+	it('для каждого блока рюкзака объединяет подстановку, разложение и вектор в одну цепочку', async () =>
+	{
+		const html = await render(KnapsackTask);
+		const blocks = Array.from(html.matchAll(/<p\b[^>]*>(.*?)<\/p>/gsu), ([ , p ]) => text(p!)).
+			filter((line) => line.startsWith('z_{'));
+
+		expect(text(html)).toContain('(1,0,0,1,1,0)\\to\\underline{800}+\\underline{201}+\\underline{2}=1003');
+		expect(blocks).toHaveLength(4);
+		expect(blocks[1]).toBe([
+			'z_{2}=100\\cdot15604\\pmod{19999}=478',
+			'=\\underline{400}+78=\\underline{400}+\\underline{64}+14',
+			'=\\underline{400}+\\underline{64}+\\underline{10}+\\underline{4}',
+			'\\to(\\underline{1},\\underline{1},\\underline{1},0,0,\\underline{1})',
+		].join(''));
 	});
 
 	it('в расшифровании Эль-Гамаля заканчивает каждую цепочку числом и пишет слово один раз', async () =>
