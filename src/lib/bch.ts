@@ -1,82 +1,42 @@
 import {
 	type Matrix, inverseMod, parseMatrix, parseVector,
 } from './matrix';
-import {
-	type Poly, degree, factorize, polyAdd, polyDivMod, polyEqual, polyScale,
-} from './poly';
-
-/** Элемент поля в базисе 1, β, …, β^(k−1). В простом поле остаётся один коэффициент. */
-export type BchMatrix = Poly[][];
+import { modPow } from './modmath';
 
 export interface BchCode
 {
 	q: number;
 	n: number;
-	k: number;
-	modulus: Poly;
-	powers: Poly[];
-	h: BchMatrix;
+	powers: number[];
+	h: Matrix;
 }
 
 export interface NiederreiterKey extends BchCode
 {
 	a: Matrix;
 	inverse: Matrix;
-	ah: BchMatrix;
+	ah: Matrix;
 	order: number[];
-	publicKey: BchMatrix;
+	publicKey: Matrix;
 }
 
 interface Failure { error: string }
 
-/** β — класс u по модулю g(u). Учитываем только корни точного порядка n. */
-function betaPowers (g: Poly, q: number, n: number): Poly[] | null
+/** Примитивный БЧХ-код в узком смысле, c = 1 и d = 5. */
+export function bchCode (q: number, beta: number): BchCode | Failure
 {
-	const powers: Poly[] = [[ 1 ]];
+	if (![ 7, 11, 13, 17 ].includes(q)) return { error: 'Для q укажите простое число от 7 до 17.' };
+	if (!Number.isInteger(beta) || beta < 1 || beta >= q) return { error: 'Элемент β должен быть целым числом от 1 до q − 1.' };
 
-	for (let j = 1; j <= n; j++)
-	{
-		const next = polyDivMod([ 0, ...powers[j - 1]! ], g, q).r;
+	const n = q - 1;
+	const powers = Array.from({ length: q }, (_, j) => modPow(beta, j, q));
+	const order = powers.indexOf(1, 1);
 
-		if (polyEqual(next, [ 1 ]) !== (j === n)) return null;
-		powers.push(next);
-	}
+	if (order !== n) return { error: `Порядок β равен ${order}. Нужен элемент порядка ${n}.` };
 
-	return powers;
-}
+	const h = [ 1, 2, 3, 4 ].map((i) => Array.from({ length: n }, (_, j) => powers[i * j % n]!));
 
-/** Узкий смысл, c = 1 и d = 5. В №2 элемент β задан в самом простом поле. */
-export function bchCode (q: number, n: number, beta?: number): BchCode | Failure
-{
-	if (![ 3, 5, 7, 11, 13, 17 ].includes(q)) return { error: 'Для q укажите нечётное простое число от 3 до 17.' };
-	if (!Number.isInteger(n) || n < 5 || n > 16 || n % q === 0) return { error: 'Длина n должна быть от 5 до 16 и не делиться на q.' };
-
-	const k = [ 1, 2, 3 ].find((i) => (q ** i - 1) % n === 0);
-
-	if (!k) return { error: 'Для этих q и n нужно расширение степени выше 3. В КР4 используются степени от 1 до 3.' };
-	if (beta !== undefined && (!Number.isInteger(beta) || beta < 1 || beta >= q || n !== q - 1))
-	{
-		return { error: 'Для примитивного кода нужны n = q − 1 и β от 1 до q − 1.' };
-	}
-
-	// В №1 поле не задано. Выбираем неприводимый множитель u^n − 1 степени k.
-	const unity = [ q - 1, ...Array<number>(n - 1).fill(0), 1 ];
-	const choices = beta === undefined
-		? factorize(unity, q).factors.map((item) => item.poly)
-		: [[ q - beta, 1 ]];
-
-	for (const modulus of choices)
-	{
-		if (degree(modulus) !== k) continue;
-		const powers = betaPowers(modulus, q, n);
-
-		if (!powers) continue;
-		const h = [ 1, 2, 3, 4 ].map((i) => Array.from({ length: n }, (_, j) => powers[i * j % n]!));
-
-		return { q, n, k, modulus, powers, h };
-	}
-
-	return { error: `У β должен быть порядок ${n} в поле из ${q} элементов.` };
+	return { q, n, powers, h };
 }
 
 /** В j-й столбец H′ берём столбец σ(j) из AH. Циклы действуют справа налево. */
@@ -114,11 +74,6 @@ export function columnOrder (sigma: string, n: number): number[] | Failure
 	return order;
 }
 
-function sum (terms: Poly[], q: number): Poly
-{
-	return terms.reduce((acc, term) => polyAdd(acc, term, q), [] as Poly);
-}
-
 export function niederreiterKey (code: BchCode, matrix: string, sigma: string): NiederreiterKey | Failure
 {
 	const { q, n, h } = code;
@@ -135,7 +90,7 @@ export function niederreiterKey (code: BchCode, matrix: string, sigma: string): 
 
 	if ('error' in order) return order;
 
-	const ah = a.map((row) => h[0]!.map((_, j) => sum(row.map((coef, i) => polyScale(h[i]![j]!, coef, q)), q)));
+	const ah = a.map((row) => h[0]!.map((_, j) => row.reduce((sum, coef, i) => sum + coef * h[i]![j]!, 0) % q));
 	const publicKey = ah.map((row) => order.map((i) => row[i - 1]!));
 
 	return { ...code, a, inverse: inverse.inverse, ah, order, publicKey };
@@ -163,14 +118,14 @@ export function encryptBch (key: NiederreiterKey, text: string)
 	{
 		if (!coef) return [];
 		const column = publicKey.map((row) => row[j]!);
-		const product = column.map((v) => polyScale(v, coef, q));
+		const product = column.map((v) => v * coef % q);
 
 		return [{ coef, j, column, product }];
 	});
 
 	if (columns.length > 2) return { error: 'При d = 5 вес X не должен превышать 2. Оставьте не более двух ненулевых координат.' };
 
-	const y = publicKey.map((_, i) => sum(columns.map(({ product }) => product[i]!), q));
+	const y = publicKey.map((_, i) => columns.reduce((sum, { product }) => sum + product[i]!, 0) % q);
 
 	return { x, columns, y };
 }

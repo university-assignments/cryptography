@@ -14,7 +14,7 @@ const answers = [
 
 function makeKey (q: number, beta: number, matrix: string, sigma: string)
 {
-	const code = bchCode(q, q - 1, beta);
+	const code = bchCode(q, beta);
 
 	if ('error' in code) throw new Error(code.error);
 	const key = niederreiterKey(code, matrix, sigma);
@@ -35,7 +35,7 @@ describe.each(VARIANTS_4)('КР4, задание 2, вариант $id', ({ id, 
 		const result = encryptBch(key, encrypt);
 
 		if ('error' in result) throw new Error(result.error);
-		expect(result.y.map((v) => v[0] ?? 0)).toEqual(expected.y);
+		expect(result.y).toEqual(expected.y);
 	});
 
 	it('отдельно расшифровывает Y с листа и проверяет H′Xᵀ', () =>
@@ -71,7 +71,7 @@ describe('Пример с практики', () =>
 			const result = encryptBch(key, x);
 
 			if ('error' in result) throw new Error(result.error);
-			expect(decryptBch(key, result.y.map((v) => v[0] ?? 0).join(','))).toMatchObject({ x: x.split(',').map(Number) });
+			expect(decryptBch(key, result.y.join(','))).toMatchObject({ x: x.split(',').map(Number) });
 		}
 		expect(decryptBch(key, '1,0,0,0')).toHaveProperty('error');
 		expect(decryptBch(key, '0,0,0')).toHaveProperty('error');

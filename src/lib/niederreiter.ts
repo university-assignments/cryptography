@@ -49,7 +49,6 @@ export function decryptBch (key: NiederreiterKey, text: string)
 {
 	const { q, n, inverse, order, powers } = key;
 
-	if (key.k !== 1 || n !== q - 1) return { error: 'Для задания 2 нужен примитивный код с n = q − 1.' };
 	const y = readVector(text, 4, q);
 
 	if ('error' in y) return y;
@@ -80,7 +79,7 @@ export function decryptBch (key: NiederreiterKey, text: string)
 	const locations = roots.map((root) =>
 	{
 		const gamma = modInverse(root, q)!;
-		const m = powers.findIndex((p) => p[0] === gamma);
+		const m = powers.indexOf(gamma);
 
 		return { root, gamma, m };
 	});
@@ -102,7 +101,7 @@ export function decryptBch (key: NiederreiterKey, text: string)
 	}
 
 	const x = order.map((i) => e[i - 1]!);
-	const check = matVec(key.publicKey.map((row) => row.map((v) => v[0] ?? 0)), x, q);
+	const check = matVec(key.publicKey, x, q);
 
 	if (check.result.some((v, i) => v !== y[i])) return invalid;
 
