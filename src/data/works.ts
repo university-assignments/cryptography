@@ -1,6 +1,7 @@
 export type TaskSlug = 'hill' | 'square' | 'vigenere' | 'caesar' | 'playfair'
 	| 'lrs-minimal' | 'lrs-cipher' | 'field-poly'
-	| 'feistel' | 'rsa' | 'knapsack' | 'elgamal';
+	| 'feistel' | 'rsa' | 'knapsack' | 'elgamal'
+	| 'niederreiter';
 
 export interface TaskDef
 {
@@ -92,6 +93,14 @@ export const WORKS: WorkDef[] = [
 			{ id: 3, part: 2, number: 2, slug: 'knapsack', title: 'Рюкзак-ловушка', subtitle: 'восстановление рюкзака, шифрование и расшифрование' },
 			{ id: 4, part: 2, number: 3, slug: 'elgamal', title: 'Криптосистема Эль-Гамаля', subtitle: 'шифрование с рандомизаторами и расшифрование пар' },
 		],
+	},
+	{
+		id: 4,
+		title: 'Контрольная №4',
+		subtitle: 'Криптосистема Нидеррайтера на БЧХ-кодах',
+		variants: 6,
+		access: '25104cd1570f7cb6dca9a2cc695b2110',
+		tasks: [{ id: 2, slug: 'niederreiter', title: 'Нидеррайтер · Примитивный БЧХ-код', subtitle: 'шифрование и расшифровка с заданными A и σ' }],
 	},
 ];
 

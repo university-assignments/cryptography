@@ -15,6 +15,8 @@ import {
 } from '@/data/work-2/variants';
 import { photosOf3 } from '@/data/work-3/photos';
 import type { Variant3Preset } from '@/data/work-3/variants';
+import { photosOf4 } from '@/data/work-4/photos';
+import type { Variant4Preset } from '@/data/work-4/variants';
 import {
 	type TaskDef,
 	CUSTOM_VARIANT,
@@ -50,6 +52,10 @@ const groups = computed<Group[]>(() =>
 
 	if (!work.value.parts)
 	{
+		const gallery = work.value.id === 4
+			? photosOf4
+			: photosOf;
+
 		return [
 			{
 				part: 0,
@@ -57,7 +63,7 @@ const groups = computed<Group[]>(() =>
 				tasks: work.value.tasks,
 				photos: isCustom.value
 					? []
-					: photosOf(number),
+					: gallery(number),
 			},
 		];
 	}
@@ -77,8 +83,10 @@ const groups = computed<Group[]>(() =>
 	}));
 });
 
-function summary (task: TaskDef, p: VariantPreset | Variant3Preset): string
+function summary (task: TaskDef, p: VariantPreset | Variant3Preset | Variant4Preset): string
 {
+	if ('primitive' in p) return `q = ${p.primitive.q}, d = 5, β = ${p.primitive.beta} · Y = (${p.primitive.decrypt})`;
+
 	if ('feistel' in p)
 	{
 		switch (task.slug)
@@ -184,7 +192,7 @@ function summary2 (task: TaskDef, p: Variant2Preset): { tex: string; text: strin
 				{{ group.title }}
 			</h2>
 
-			<section class="grid gap-3 sm:grid-cols-2">
+			<section class="grid gap-3" :class="{ 'sm:grid-cols-2': work.id !== 4 }">
 				<RouterLink
 					v-for="task in group.tasks"
 					:key="task.id"
@@ -236,6 +244,9 @@ function summary2 (task: TaskDef, p: Variant2Preset): { tex: string; text: strin
 				<h3 class="step-title">
 					Условие и тетрадь
 				</h3>
+				<p v-if="work.id === 4" class="hint">
+					На фото два задания. Здесь разобрано №2, как в тетради.
+				</p>
 				<PhotoGallery
 					:key="`${work.id}-${variant}-${group.part}`"
 					:photos="group.photos"

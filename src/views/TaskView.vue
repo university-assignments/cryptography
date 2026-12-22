@@ -9,6 +9,7 @@ import HillTask from '@/components/tasks/HillTask.vue';
 import KnapsackTask from '@/components/tasks/KnapsackTask.vue';
 import LrsCipherTask from '@/components/tasks/LrsCipherTask.vue';
 import LrsMinimalTask from '@/components/tasks/LrsMinimalTask.vue';
+import NiederreiterTask from '@/components/tasks/NiederreiterTask.vue';
 import PlayfairTask from '@/components/tasks/PlayfairTask.vue';
 import RsaTask from '@/components/tasks/RsaTask.vue';
 import SquareTask from '@/components/tasks/SquareTask.vue';
@@ -50,6 +51,7 @@ const components: Record<TaskSlug, Component> = {
 	rsa: RsaTask,
 	knapsack: KnapsackTask,
 	elgamal: ElGamalTask,
+	niederreiter: NiederreiterTask,
 };
 
 const siblings = computed(() =>
@@ -95,7 +97,7 @@ const siblings = computed(() =>
 			:preset="preset"
 		/>
 
-		<nav class="flex justify-between gap-3 text-sm">
+		<nav v-if="siblings.prev || siblings.next" class="flex justify-between gap-3 text-sm">
 			<RouterLink
 				v-if="siblings.prev"
 				:to="`/work/${work.id}/variant/${variant}/task/${siblings.prev.id}`"

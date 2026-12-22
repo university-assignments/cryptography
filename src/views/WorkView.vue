@@ -68,7 +68,7 @@ const groups = computed<{ title: string; tasks: TaskDef[] }[]>(() =>
 
 		<section class="card space-y-2 text-sm">
 			<h2 class="step-title">
-				Задания
+				{{ work.id === 4 ? 'Задание с листа' : 'Задания' }}
 			</h2>
 			<template
 				v-for="group in groups"
@@ -84,6 +84,7 @@ const groups = computed<{ title: string; tasks: TaskDef[] }[]>(() =>
 					<li
 						v-for="task in group.tasks"
 						:key="task.id"
+						:value="task.number ?? task.id"
 					>
 						<span class="font-medium">{{ task.title }}</span>
 						<span class="hint"> — {{ task.subtitle }}</span>
