@@ -34,7 +34,7 @@ export function photosOf4 (variant: number): Photo[]
 			? {
 				kind: 'incomplete',
 				text: 'Пропущены суммы при вычислении Z.' + (variant === 4
-					? ' ' + roots
+					? ' Для корней уравнения 3x² + 1 = 0 нужно показать переход к x² ≡ 4 (mod 13).'
 					: ''),
 				to: `${task}/2#decrypt`,
 			}

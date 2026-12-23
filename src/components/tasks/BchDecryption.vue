@@ -4,7 +4,7 @@ import StepCard from '@/components/StepCard.vue';
 import TexMath from '@/components/TexMath.vue';
 import type { NiederreiterKey } from '@/lib/bch';
 import {
-	column, cramerLines, matrixTex, numberedVector, system,
+	column, cramerLines, diagonalLocatorLines, equalMagnitudeLines, matrixTex, numberedVector, system,
 } from '@/lib/bch-format';
 import { decryptBch } from '@/lib/niederreiter';
 import { polyTex } from '@/lib/poly';
@@ -21,6 +21,7 @@ const lines = computed(() =>
 
 	const { inverse, powers, order, q } = props.keys;
 	const { z, y, product, locator, equation, locations, magnitudes, e, x, check } = result;
+	const diagonal = z[0] === 0 && z[2] === 0;
 	const sums = product.rows.map((row) => row.terms.map(([ a, b ]) => a * b % q).join('+'));
 	const totals = product.rows.map((row) => row.terms.reduce((total, [ a, b ]) => total + a * b % q, 0));
 	const steps: string[][] = [
@@ -39,27 +40,37 @@ const lines = computed(() =>
 	if (locator && equation && magnitudes)
 	{
 		const { linear, leading, discriminant, sqrt, roots } = equation;
-		const polynomial = polyTex([ 1, linear, leading ]);
-		const qmod = `\\pmod{${q}}`;
 
 		steps.push(
 			[ system([ 'S_3+S_2\\tau_1+S_1\\tau_2=0', 'S_4+S_3\\tau_1+S_2\\tau_2=0' ]) ],
 			[ system([ `${z[2]}+${z[1]}\\tau_1+${z[0]}\\tau_2=0`, `${z[3]}+${z[2]}\\tau_1+${z[1]}\\tau_2=0` ]) ],
-			...cramerLines(locator, '\\tau', q),
-			[ 'f(x)=\\tau_2 x^2+\\tau_1 x+1', `=${polynomial}` ],
-			[ `${polynomial}=0` ],
-			[
-				'D=b^2-4ac',
-				`=${linear}^2-4\\cdot ${leading}\\cdot 1`,
-				`=${linear ** 2 - 4 * leading}\\equiv ${discriminant}\\equiv ${sqrt}^2${qmod}`,
-			],
-			[
-				'x_{1,2}=\\frac{-b\\pm\\sqrt D}{2a}',
-				`=\\frac{${-linear}\\pm ${sqrt}}{2\\cdot ${leading}}`,
-				`\\equiv(${-linear}\\pm ${sqrt})\\cdot ${equation.inverse}${qmod}`,
-			],
-			[ `x_1=${roots[0]},\\quad x_2=${roots[1]}` ],
 		);
+		if (diagonal)
+		{
+			steps.push(...diagonalLocatorLines(z[1]!, z[3]!, leading, roots, q));
+		}
+		else
+		{
+			const polynomial = polyTex([ 1, linear, leading ]);
+			const qmod = `\\pmod{${q}}`;
+
+			steps.push(
+				...cramerLines(locator, '\\tau', q),
+				[ 'f(x)=\\tau_2 x^2+\\tau_1 x+1', `=${polynomial}` ],
+				[ `${polynomial}=0` ],
+				[
+					'D=b^2-4ac',
+					`=${linear}^2-4\\cdot ${leading}\\cdot 1`,
+					`=${linear ** 2 - 4 * leading}\\equiv ${discriminant}\\equiv ${sqrt}^2${qmod}`,
+				],
+				[
+					'x_{1,2}=\\frac{-b\\pm\\sqrt D}{2a}',
+					`=\\frac{${-linear}\\pm ${sqrt}}{2\\cdot ${leading}}`,
+					`\\equiv(${-linear}\\pm ${sqrt})\\cdot ${equation.inverse}${qmod}`,
+				],
+				[ `x_1=${roots[0]},\\quad x_2=${roots[1]}` ],
+			);
+		}
 	}
 	else if (locations.length === 1)
 	{
@@ -82,9 +93,13 @@ const lines = computed(() =>
 	}
 	if (magnitudes)
 	{
+		const magnitudeLines = diagonal
+			? equalMagnitudeLines(magnitudes, q)
+			: cramerLines(magnitudes, 'C', q);
+
 		steps.push(
 			[ system([ '\\gamma_1 C_1+\\gamma_2 C_2=S_1', '\\gamma_1^2 C_1+\\gamma_2^2 C_2=S_2' ]) ],
-			...cramerLines(magnitudes, 'C', q),
+			...magnitudeLines,
 		);
 	}
 	else if (locations.length)
